@@ -823,3 +823,22 @@
       15px;
   }
 }
+
+/* Dos acciones: "Ya lo cerré" y "Sí es de Tránsito" */
+
+.para-cerrar-accion {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.para-cerrar-accion .para-cerrar-devolver {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e3a8a;
+}
+
+.para-cerrar-accion .para-cerrar-devolver:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}

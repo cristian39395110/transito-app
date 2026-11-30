@@ -645,6 +645,7 @@
 
           const {
       rol,
+      usuario,
     } = useAuth();
 
 
@@ -955,12 +956,37 @@ remociones:
         "RESUELTO";
 
 
+        /*
+        | "No corresponde a Tránsito": director, jefe de
+        | guardia, inspector asignado y administrador,
+        | mientras no haya infracción, Juzgado, remoción
+        | ni predio. El backend hace el control final.
+        */
         const puedeInformarFueraCompetencia =
-  (rol === "jefe_guardia" ||
-    rol === "administrador") &&
-  [
-    "PENDIENTE_PRIMERA_VISITA",
-    "PENDIENTE_DECISION_JEFE",
+  ([
+    "administrador",
+    "superadmin",
+    "director",
+    "jefe_guardia",
+  ].includes(rol) ||
+    (rol === "inspector" &&
+      Number(reclamo?.inspectorId) ===
+        Number(usuario?.id))) &&
+  ![
+    "PENDIENTE_ENVIO_JUZGADO",
+    "ESPERANDO_RESOLUCION",
+    "EN_JUZGADO",
+    "PENDIENTE_ASIGNACION_POST_JUZGADO",
+    "POST_JUZGADO_ASIGNADO_GUARDIA",
+    "POST_JUZGADO_EN_ACTUACION",
+    "PENDIENTE_BUSQUEDA_REMOCION",
+    "PENDIENTE_REMOCION",
+    "REMOCION_EN_CURSO",
+    "PENDIENTE_INGRESO_PREDIO",
+    "EN_PREDIO",
+    "EGRESADO",
+    "FINALIZADO",
+    "ANULADO",
   ].includes(reclamo?.etapaActual) &&
   reclamo?.estadoExterno === "PENDIENTE" &&
   !["RESUELTO", "ANULADO"].includes(
@@ -2559,10 +2585,10 @@ const confirmarInformeFueraCompetencia = async () => {
     setEnviandoInformeJefe(true);
     setErrorInformeJefe("");
 
-    await api.post(
+    const respuesta = await api.post(
       `/reclamos/${reclamo.id}/derivar-fuera-competencia`,
       {
-        informeJefeGuardia: informe,
+        informe,
       }
     );
 
@@ -2572,7 +2598,8 @@ const confirmarInformeFueraCompetencia = async () => {
     await cargarReclamo();
 
     window.alert(
-      "Informe registrado. El reclamo quedó pendiente de cierre por Secretaría."
+      respuesta.data?.mensaje ||
+        "Informe registrado. El reclamo quedó pendiente de baja por Secretaría."
     );
   } catch (err) {
     console.error(
@@ -5807,7 +5834,7 @@ onClick={() => {
      ) : (
       <div className="resolucion-formulario informe-jefe-guardia">
         <h3>
-          Informe del jefe de guardia
+          Informe: no corresponde a Tránsito
         </h3>
 
         <p>
@@ -5876,14 +5903,15 @@ onClick={() => {
       <div>
         <h2>Informe de fuera de competencia</h2>
         <p>
-          El jefe de guardia informó que este reclamo
-          no corresponde a Tránsito.
+          Se informó que este reclamo no corresponde
+          a Tránsito. Quién lo informó figura en el
+          historial.
         </p>
       </div>
     </div>
 
     <div className="informe-competencia-contenido">
-      <span>Motivo informado por el jefe de guardia</span>
+      <span>Motivo informado</span>
       <p>{reclamo.informeJefeGuardia}</p>
     </div>
 

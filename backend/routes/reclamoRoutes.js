@@ -12,6 +12,7 @@ const {
   actualizarReclamo,
   resolverProblemaFisico,
   derivarFueraCompetencia,
+  devolverFueraCompetencia,
   cerrarFueraCompetencia,
 } = require(
   "../controllers/reclamoController"
@@ -172,10 +173,30 @@ router.post(
 
   permitirRoles(
     "administrador",
-    "jefe_guardia"
+    "director",
+    "jefe_guardia",
+    "inspector"
   ),
 
   derivarFueraCompetencia
+);
+
+
+/*
+|--------------------------------------------------------------------------
+| SECRETARÍA - "SÍ ES DE TRÁNSITO": DEVOLVER AL CIRCUITO
+|--------------------------------------------------------------------------
+*/
+
+router.patch(
+  "/:id/devolver-fuera-competencia",
+
+  permitirRoles(
+    "administrador",
+    "secretaria_reclamos"
+  ),
+
+  devolverFueraCompetencia
 );
 
 

@@ -11,6 +11,7 @@
 import { useAuth } from "../context/AuthContext";
     import FotosReclamo from "../components/FotosReclamo";
 import CambiarAccionVehiculo from "../components/CambiarAccionVehiculo";
+import NoCorrespondeTransito from "../components/NoCorrespondeTransito";
     import {  
     MapContainer,
     Marker,
@@ -1670,6 +1671,16 @@ import CambiarAccionVehiculo from "../components/CambiarAccionVehiculo";
               {error}
             </div>
           )}
+
+                {/* NO CORRESPONDE A TRÁNSITO (solo inspector) */}
+                {!esGrua && !controlRegistrado && (
+                  <NoCorrespondeTransito
+                    reclamoId={id}
+                    onInformado={() =>
+                      navigate(rutaVolver)
+                    }
+                  />
+                )}
           {/* ==========================================================
               POR QUÉ ESTÁS ACÁ
 

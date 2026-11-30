@@ -325,6 +325,84 @@ await api.patch(endpoint);
       };
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | "SÍ ES DE TRÁNSITO": DEVOLVER AL CIRCUITO
+    |--------------------------------------------------------------------------
+    */
+
+    const devolverATransito =
+      async (
+        reclamo
+      ) => {
+        const motivo = window.prompt(
+          `El reclamo #${reclamo.numeroReclamo || reclamo.id} vuelve a Tránsito para seguir trabajándolo.
+
+` +
+            "Si querés, escribí por qué sí corresponde a Tránsito (opcional):",
+          ""
+        );
+
+        // Cancelar
+        if (motivo === null) {
+          return;
+        }
+
+        try {
+          setCerrandoId(
+            reclamo.id
+          );
+
+          setError("");
+
+          setMensaje("");
+
+          await api.patch(
+            `/reclamos/${reclamo.id}/devolver-fuera-competencia`,
+            {
+              motivo:
+                motivo.trim(),
+            }
+          );
+
+          setReclamos(
+            (anteriores) =>
+              anteriores.filter(
+                (item) =>
+                  item.id !==
+                  reclamo.id
+              )
+          );
+
+          setMensaje(
+            `Reclamo #${reclamo.numeroReclamo || reclamo.id} devuelto a Tránsito.`
+          );
+
+          window.setTimeout(
+            () => {
+              setMensaje("");
+            },
+            3500
+          );
+        } catch (err) {
+          console.error(
+            err
+          );
+
+          setError(
+            err.response
+              ?.data
+              ?.mensaje ||
+              "No se pudo devolver el reclamo"
+          );
+        } finally {
+          setCerrandoId(
+            null
+          );
+        }
+      };
+
+
     return (
       <div className="para-cerrar-page">
 
@@ -615,7 +693,7 @@ await api.patch(endpoint);
       borderRadius: "8px",
     }}
   >
-    <strong>Informe del jefe de guardia:</strong>
+    <strong>Informe: no corresponde a Tránsito</strong>
 
     <p
       style={{
@@ -667,6 +745,25 @@ await api.patch(endpoint);
                         ? "Guardando..."
                         : "✓ Ya lo cerré"}
                     </button>
+
+                    {reclamo.informeJefeGuardia?.trim() && (
+                      <button
+                        type="button"
+                        className="para-cerrar-devolver"
+                        disabled={
+                          cerrandoId ===
+                          reclamo.id
+                        }
+                        onClick={() =>
+                          devolverATransito(
+                            reclamo
+                          )
+                        }
+                        title="Sí corresponde a Tránsito: vuelve al circuito"
+                      >
+                        ↩ Sí es de Tránsito
+                      </button>
+                    )}
 
                   </div>
 

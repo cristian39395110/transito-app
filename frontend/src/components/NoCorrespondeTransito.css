@@ -1,0 +1,129 @@
+/* "Este reclamo no corresponde a Tránsito" */
+
+.no-corresponde-abrir {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+
+  border: 1px dashed #94a3b8;
+  border-radius: 12px;
+
+  background: #ffffff;
+  color: #475569;
+
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+
+  cursor: pointer;
+}
+
+.no-corresponde-abrir:hover {
+  border-color: #b45309;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.no-corresponde-caja {
+  margin: 0 0 16px;
+  padding: 16px;
+
+  border: 1px solid #fcd34d;
+  border-radius: 14px;
+
+  background: #fffbeb;
+  color: #78350f;
+
+  box-shadow: inset 4px 0 0 #f59e0b;
+}
+
+.no-corresponde-caja strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.no-corresponde-caja p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.no-corresponde-caja textarea {
+  width: 100%;
+  padding: 10px 12px;
+
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+
+  background: #ffffff;
+
+  font: inherit;
+  font-size: 15px;
+
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.no-corresponde-error {
+  margin-top: 8px;
+  padding: 9px 12px;
+
+  border-radius: 10px;
+
+  background: #fef2f2;
+  color: #991b1b;
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.no-corresponde-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.no-corresponde-botones button {
+  min-height: 46px;
+  padding: 10px 16px;
+
+  border-radius: 10px;
+
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+
+  cursor: pointer;
+}
+
+.no-corresponde-enviar {
+  border: 1px solid #b45309;
+  background: #d97706;
+  color: #ffffff;
+}
+
+.no-corresponde-enviar:hover:not(:disabled) {
+  background: #b45309;
+}
+
+.no-corresponde-enviar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.no-corresponde-cancelar {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+@media (max-width: 700px) {
+  .no-corresponde-botones button {
+    flex: 1 1 100%;
+  }
+}

@@ -20,6 +20,7 @@ import {
 
 import "leaflet/dist/leaflet.css";
 import FotosReclamo from "../components/FotosReclamo";
+import NoCorrespondeTransito from "../components/NoCorrespondeTransito";
 
 import "./InspeccionPage.css";
 
@@ -1950,6 +1951,18 @@ plazoUnidad:
         <div className="inspeccion-alerta ok">
           ✓ {mensaje}
         </div>
+      )}
+
+
+      {/* NO CORRESPONDE A TRÁNSITO (antes de cargar la visita) */}
+
+      {!visitaRegistrada && (
+        <NoCorrespondeTransito
+          reclamoId={reclamo.id}
+          onInformado={() =>
+            navigate("/mis-trabajos")
+          }
+        />
       )}
 
 

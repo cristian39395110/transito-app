@@ -459,6 +459,14 @@ const buscarSegundasVisitasParaGrua =
           "ANULADO",
         ],
       },
+
+      // Informados como "no corresponde a Tránsito"
+      estadoExterno: {
+        [Op.notIn]: [
+          "LISTO_PARA_CERRAR",
+          "CERRADO",
+        ],
+      },
     };
 
     if (reclamoId) {

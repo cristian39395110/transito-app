@@ -676,6 +676,7 @@ const obtenerActuaciones =
     }
   };
 
+
 module.exports = {
   registrarConstatacion,
   registrarActaViaPublica,

@@ -74,6 +74,20 @@ const esSuperadmin =
     const primeraCarga =
       useRef(true);
 
+    /*
+    | Origen: todos, los que vienen del sistema
+    | o los que se subieron por carga manual.
+    | Se guarda también en un ref para que la
+    | carga siempre use el valor actual.
+    */
+    const [
+      origen,
+      setOrigen,
+    ] = useState("TODOS");
+
+    const origenRef =
+      useRef("TODOS");
+
 
     
     /*
@@ -106,6 +120,12 @@ const esSuperadmin =
                       pagina,
 
                     limit: 10,
+
+                    origen:
+                      origenRef.current !==
+                      "TODOS"
+                        ? origenRef.current
+                        : undefined,
                   },
                 }
               );
@@ -232,6 +252,28 @@ const esSuperadmin =
     const limpiarBusqueda =
       () => {
         setTexto("");
+      };
+
+    const cambiarOrigen =
+      (nuevoOrigen) => {
+        if (
+          nuevoOrigen ===
+          origenRef.current
+        ) {
+          return;
+        }
+
+        origenRef.current =
+          nuevoOrigen;
+
+        setOrigen(
+          nuevoOrigen
+        );
+
+        cargarExpedientes(
+          1,
+          busqueda
+        );
       };
 
     /*
@@ -450,6 +492,40 @@ const esSuperadmin =
 
           </div>
 
+          <div
+            className="expedientes-origen"
+            role="group"
+            aria-label="Origen del expediente"
+          >
+            {[
+              ["TODOS", "Todos"],
+              ["SISTEMA", "🖥️ Del sistema"],
+              ["CARGA_MANUAL", "✎ Carga manual"],
+            ].map(
+              ([valor, etiqueta]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  className={
+                    origen === valor
+                      ? "activo"
+                      : ""
+                  }
+                  aria-pressed={
+                    origen === valor
+                  }
+                  onClick={() =>
+                    cambiarOrigen(
+                      valor
+                    )
+                  }
+                >
+                  {etiqueta}
+                </button>
+              )
+            )}
+          </div>
+
         </section>
 
 
@@ -493,7 +569,13 @@ const esSuperadmin =
                 </>
               ) : (
                 <>
-                  Expedientes recientes
+                  {origen ===
+                  "CARGA_MANUAL"
+                    ? "Expedientes de carga manual"
+                    : origen ===
+                        "SISTEMA"
+                      ? "Expedientes del sistema"
+                      : "Expedientes recientes"}
                 </>
               )}
             </div>

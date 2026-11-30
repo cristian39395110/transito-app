@@ -7,6 +7,7 @@ const {
 } = require("../services/emailService");
 
 const {
+  sequelize,
   Reclamo,
   TipoReclamo,
   Usuario,
@@ -15,6 +16,7 @@ const {
   Infraccion,
   Constatacion,
   Vehiculo,
+  Emplazamiento,
 } = require("../models");
 
 const {
@@ -2726,23 +2728,402 @@ reclamo.fechaCierreExterno =
 
 /*
 |--------------------------------------------------------------------------
-| INFORME POR FUERA DE COMPETENCIA DE TRÁNSITO
+| INFORME: EL RECLAMO NO CORRESPONDE A TRÁNSITO
 |--------------------------------------------------------------------------
+|
+| Lo pueden informar el director, el jefe de guardia
+| (de su guardia), el inspector (en un reclamo que tiene
+| asignado) y el administrador.
+|
+| Solo mientras el reclamo no tenga Acta de Infracción
+| ni autos en remoción / predio.
+|
+| El reclamo sale de las bandejas de trabajo y queda
+| para Secretaría ("Para cerrar"), que lo da de baja en
+| el sistema externo o lo devuelve si sí es de Tránsito.
+|
+| Si había un inspector asignado que todavía no empezó,
+| se le cancela la tarea y se le avisa por email.
+|
 */
 
+const ROLES_INFORMAN_FUERA_COMPETENCIA = [
+  "administrador",
+  "superadmin",
+  "director",
+  "jefe_guardia",
+  "inspector",
+];
+
+const NOMBRE_ROL_INFORME = {
+  administrador: "El administrador",
+  superadmin: "El administrador",
+  director: "El director",
+  jefe_guardia: "El jefe de guardia",
+  inspector: "El inspector",
+};
+
+// Etapas en las que ya hay una actuación avanzada
+// (infracción, Juzgado, remoción o predio) o terminó.
+const ETAPAS_SIN_INFORME_FUERA_COMPETENCIA = [
+  "PENDIENTE_ENVIO_JUZGADO",
+  "ESPERANDO_RESOLUCION",
+  "EN_JUZGADO",
+  "PENDIENTE_ASIGNACION_POST_JUZGADO",
+  "POST_JUZGADO_ASIGNADO_GUARDIA",
+  "POST_JUZGADO_EN_ACTUACION",
+  "PENDIENTE_BUSQUEDA_REMOCION",
+  "PENDIENTE_REMOCION",
+  "REMOCION_EN_CURSO",
+  "PENDIENTE_INGRESO_PREDIO",
+  "EN_PREDIO",
+  "EGRESADO",
+  "FINALIZADO",
+  "ANULADO",
+];
+
+const ESTADOS_VEHICULO_EN_MARCHA = [
+  "PENDIENTE_REMOCION",
+  "REMOVIDO",
+  "PENDIENTE_INGRESO_PREDIO",
+  "EN_PREDIO",
+  "EGRESADO",
+];
+
 const derivarFueraCompetencia = async (req, res) => {
+  const transaction =
+    await sequelize.transaction();
+
+  const rechazar = async (status, mensaje) => {
+    await transaction.rollback();
+
+    return res.status(status).json({
+      ok: false,
+      mensaje,
+    });
+  };
+
   try {
+    const rol = req.usuario?.rol;
+    const usuarioId = Number(req.usuario?.id);
+
+    const textoInforme =
+      req.body?.informe ??
+      req.body?.informeJefeGuardia;
+
     const informe =
-      typeof req.body.informeJefeGuardia === "string"
-        ? req.body.informeJefeGuardia.trim()
+      typeof textoInforme === "string"
+        ? textoInforme.trim()
         : "";
 
     if (!informe) {
-      return res.status(400).json({
-        ok: false,
-        mensaje: "El informe del jefe de guardia es obligatorio",
-      });
+      return rechazar(
+        400,
+        "Escribí el motivo por el que el reclamo no corresponde a Tránsito"
+      );
     }
+
+    if (!ROLES_INFORMAN_FUERA_COMPETENCIA.includes(rol)) {
+      return rechazar(
+        403,
+        "Tu usuario no puede informar reclamos fuera de competencia"
+      );
+    }
+
+    const reclamo = await Reclamo.findByPk(
+      req.params.id,
+      {
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      }
+    );
+
+    if (!reclamo) {
+      return rechazar(404, "Reclamo no encontrado");
+    }
+
+    /*
+    | Jefe de guardia: reclamos de su guardia, o
+    | segundas visitas vencidas (están disponibles
+    | para cualquier jefe).
+    */
+    if (
+      rol === "jefe_guardia" &&
+      Number(reclamo.jefeGuardiaId) !== usuarioId &&
+      reclamo.etapaActual !== "PENDIENTE_SEGUNDA_VISITA"
+    ) {
+      return rechazar(
+        403,
+        "Este reclamo no pertenece a tu guardia"
+      );
+    }
+
+    if (reclamo.estadoExterno === "LISTO_PARA_CERRAR") {
+      return rechazar(
+        400,
+        "Este reclamo ya fue informado y está esperando a Secretaría"
+      );
+    }
+
+    if (
+      reclamo.estadoExterno === "CERRADO" ||
+      ["RESUELTO", "ANULADO"].includes(reclamo.estado)
+    ) {
+      return rechazar(400, "Este reclamo ya está cerrado");
+    }
+
+    if (
+      ETAPAS_SIN_INFORME_FUERA_COMPETENCIA.includes(
+        reclamo.etapaActual
+      )
+    ) {
+      return rechazar(
+        400,
+        "Este reclamo ya tiene una actuación avanzada (infracción, Juzgado, remoción o predio). No puede derivarse."
+      );
+    }
+
+    const infraccionVigente = await Infraccion.findOne({
+      where: {
+        reclamoId: reclamo.id,
+        anulada: false,
+      },
+      transaction,
+    });
+
+    if (infraccionVigente) {
+      return rechazar(
+        400,
+        "El reclamo tiene un Acta de Infracción vigente. No puede derivarse."
+      );
+    }
+
+    const vehiculoEnMarcha = await Vehiculo.findOne({
+      where: {
+        reclamoId: reclamo.id,
+        estadoActual: {
+          [Op.in]: ESTADOS_VEHICULO_EN_MARCHA,
+        },
+      },
+      transaction,
+    });
+
+    if (vehiculoEnMarcha) {
+      return rechazar(
+        400,
+        "El reclamo tiene un vehículo en remoción o en el predio. No puede derivarse."
+      );
+    }
+
+    /*
+    | Tareas de inspector (o grúa) abiertas
+    */
+    const tareasAbiertas = await Asignacion.findAll({
+      where: {
+        reclamoId: reclamo.id,
+        tipo: "INSPECTOR",
+        [Op.or]: [
+          {
+            estadoTarea: {
+              [Op.in]: ["PENDIENTE", "EN_CURSO"],
+            },
+          },
+          {
+            estadoTarea: null,
+          },
+        ],
+      },
+      include: [
+        {
+          model: Usuario,
+          as: "asignadoA",
+          attributes: ["id", "nombre", "email"],
+          required: false,
+        },
+      ],
+      transaction,
+    });
+
+    const esTareaPropia = (tarea) =>
+      Number(tarea.asignadoAId) === usuarioId;
+
+    if (rol === "inspector") {
+      const tienePropia = tareasAbiertas.some(esTareaPropia);
+
+      if (
+        !tienePropia ||
+        Number(reclamo.inspectorId) !== usuarioId
+      ) {
+        return rechazar(
+          403,
+          "Solo podés informarlo en un reclamo que tengas asignado"
+        );
+      }
+    }
+
+    /*
+    | Si otra persona ya está trabajando en el lugar,
+    | no se le saca el reclamo de las manos.
+    */
+    const ajenaEnCurso = tareasAbiertas.find(
+      (tarea) =>
+        !esTareaPropia(tarea) &&
+        tarea.estadoTarea === "EN_CURSO"
+    );
+
+    if (ajenaEnCurso) {
+      return rechazar(
+        400,
+        `${ajenaEnCurso.asignadoA?.nombre || "Un inspector"} ya está trabajando en este reclamo. Esperá a que termine.`
+      );
+    }
+
+    /*
+    | Cerrar las tareas abiertas
+    */
+    const inspectoresAvisar = [];
+
+    for (const tarea of tareasAbiertas) {
+      const propia = esTareaPropia(tarea);
+
+      tarea.estadoTarea = propia
+        ? "FINALIZADA"
+        : "CANCELADA";
+
+      tarea.fechaFinalizacion = new Date();
+
+      tarea.observaciones = propia
+        ? "Informó que el reclamo no corresponde a Tránsito."
+        : "Cancelada: se informó que el reclamo no corresponde a Tránsito.";
+
+      await tarea.save({ transaction });
+
+      if (!propia && tarea.asignadoA) {
+        inspectoresAvisar.push(tarea.asignadoA);
+      }
+    }
+
+    /*
+    | Dejar el reclamo en una etapa "pendiente", así si
+    | Secretaría lo devuelve vuelve a la bandeja del jefe
+    | para asignarlo de nuevo.
+    */
+    const estadoAnterior = reclamo.estado;
+
+    if (reclamo.etapaActual === "PRIMERA_VISITA") {
+      reclamo.etapaActual = "PENDIENTE_PRIMERA_VISITA";
+      reclamo.estado = reclamo.jefeGuardiaId
+        ? "ASIGNADO_GUARDIA"
+        : "NUEVO";
+    } else if (reclamo.etapaActual === "SEGUNDA_VISITA") {
+      reclamo.etapaActual = "PENDIENTE_SEGUNDA_VISITA";
+      reclamo.estado = "PENDIENTE_ACTUACION";
+    }
+
+    if (tareasAbiertas.length) {
+      reclamo.inspectorId = null;
+    }
+
+    reclamo.informeJefeGuardia = informe;
+    reclamo.estadoExterno = "LISTO_PARA_CERRAR";
+
+    await reclamo.save({ transaction });
+
+    const autor = await Usuario.findByPk(usuarioId, {
+      attributes: ["id", "nombre"],
+      transaction,
+    });
+
+    const quien =
+      `${NOMBRE_ROL_INFORME[rol] || "El usuario"}` +
+      (autor?.nombre ? ` ${autor.nombre}` : "");
+
+    await registrarHistorial({
+      reclamoId: reclamo.id,
+      usuarioId,
+      accion: "INFORME_FUERA_COMPETENCIA",
+      descripcion:
+        `${quien} informó que el reclamo no corresponde a Tránsito. ` +
+        `Motivo: ${informe}` +
+        (inspectoresAvisar.length
+          ? ` Se canceló la tarea de ${inspectoresAvisar
+              .map((item) => item.nombre)
+              .join(", ")}.`
+          : ""),
+      estadoAnterior,
+      estadoNuevo: reclamo.estado,
+      transaction,
+    });
+
+    await transaction.commit();
+
+    /*
+    | Avisar a los inspectores a los que se les
+    | canceló la tarea (en segundo plano).
+    */
+    const numero = reclamo.numeroReclamo;
+
+    setImmediate(() => {
+      for (const inspector of inspectoresAvisar) {
+        if (!String(inspector.email || "").trim()) {
+          continue;
+        }
+
+        enviarCorreo({
+          para: inspector.email,
+          asunto: `Reclamo N° ${numero}: ya no tenés que ir`,
+          texto:
+            `Hola ${inspector.nombre}.\n\n` +
+            `${quien} informó que el reclamo N° ${numero} no corresponde a Tránsito.\n` +
+            `Tu tarea fue cancelada: no hace falta que vayas.\n\n` +
+            `Motivo: ${informe}`,
+        }).catch((error) =>
+          console.error(
+            "No se pudo avisar al inspector:",
+            error.message
+          )
+        );
+      }
+    });
+
+    return res.json({
+      ok: true,
+      mensaje:
+        "Listo. El reclamo pasó a Secretaría para darlo de baja en el sistema externo.",
+      reclamo,
+    });
+  } catch (error) {
+    if (!transaction.finished) {
+      await transaction.rollback();
+    }
+
+    console.error("Error derivando fuera de competencia:", error);
+
+    return res.status(500).json({
+      ok: false,
+      mensaje: "No se pudo enviar el informe a Secretaría",
+    });
+  }
+};
+
+
+/*
+|--------------------------------------------------------------------------
+| SECRETARÍA - "SÍ ES DE TRÁNSITO": DEVOLVER AL CIRCUITO
+|--------------------------------------------------------------------------
+|
+| El reclamo vuelve a la bandeja donde estaba
+| (por ejemplo, para que el jefe asigne inspector)
+| y se puede volver a trabajar normalmente.
+|
+*/
+
+const devolverFueraCompetencia = async (req, res) => {
+  try {
+    const motivo =
+      typeof req.body?.motivo === "string"
+        ? req.body.motivo.trim()
+        : "";
 
     const reclamo = await Reclamo.findByPk(req.params.id);
 
@@ -2753,111 +3134,87 @@ const derivarFueraCompetencia = async (req, res) => {
       });
     }
 
-    if (
-      req.usuario.rol !== "administrador" &&
-      Number(reclamo.jefeGuardiaId) !== Number(req.usuario.id)
-    ) {
-      return res.status(403).json({
-        ok: false,
-        mensaje: "Este reclamo no pertenece a tu guardia",
-      });
-    }
-
-    if (
-      ["RESUELTO", "ANULADO"].includes(reclamo.estado) ||
-      reclamo.estadoExterno !== "PENDIENTE" ||
-      ["FINALIZADO", "ANULADO"].includes(reclamo.etapaActual)
-    ) {
+    if (reclamo.estadoExterno !== "LISTO_PARA_CERRAR") {
       return res.status(400).json({
         ok: false,
-        mensaje: "Este reclamo ya no admite derivaciones",
+        mensaje: "Este reclamo no está esperando la baja",
       });
     }
 
-    const etapasPermitidas = [
-      "PENDIENTE_PRIMERA_VISITA",
-      "PENDIENTE_DECISION_JEFE",
-    ];
+    const informeAnterior = reclamo.informeJefeGuardia || "";
 
-    if (!etapasPermitidas.includes(reclamo.etapaActual)) {
-      return res.status(400).json({
-        ok: false,
-        mensaje: "El reclamo tiene una actuación en curso o pendiente",
-      });
-    }
-
-    const infraccionVigente = await Infraccion.findOne({
-      where: {
-        reclamoId: reclamo.id,
-        anulada: false,
-      },
-    });
-
-    if (infraccionVigente) {
-      return res.status(400).json({
-        ok: false,
-        mensaje:
-          "El reclamo tiene una infracción vigente. No puede cerrarse por esta vía.",
-      });
-    }
-
-    const tareaAbierta = await Asignacion.findOne({
-      where: {
-        reclamoId: reclamo.id,
-        tipo: "INSPECTOR",
-     [Op.or]: [
-  {
-    estadoTarea: {
-      [Op.in]: ["PENDIENTE", "EN_CURSO"],
-    },
-  },
-  {
-    estadoTarea: null,
-  },
-],
-      },
-    });
-
-    if (tareaAbierta) {
-      return res.status(400).json({
-        ok: false,
-        mensaje:
-          "Hay una tarea de inspector pendiente. Debe finalizarse primero.",
-      });
-    }
-
-    const estadoAnterior = reclamo.estado;
-
-    reclamo.informeJefeGuardia = informe;
-    reclamo.estadoExterno = "LISTO_PARA_CERRAR";
+    reclamo.estadoExterno = "PENDIENTE";
+    reclamo.informeJefeGuardia = null;
 
     await reclamo.save();
 
     await registrarHistorial({
       reclamoId: reclamo.id,
       usuarioId: req.usuario.id,
-      accion: "INFORME_FUERA_COMPETENCIA",
+      accion: "DEVUELTO_A_TRANSITO",
       descripcion:
-        `El jefe de guardia informó que el reclamo ` +
-        `no corresponde a Tránsito. Motivo: ${informe}`,
-      estadoAnterior,
+        "Secretaría indicó que el reclamo SÍ corresponde a Tránsito " +
+        "y lo devolvió al circuito." +
+        (motivo ? ` Motivo: ${motivo}` : "") +
+        (informeAnterior
+          ? ` (Informe anterior: ${informeAnterior})`
+          : ""),
+      estadoAnterior: reclamo.estado,
       estadoNuevo: reclamo.estado,
     });
 
+    /*
+    | Avisar al jefe de guardia del reclamo
+    | (en segundo plano).
+    */
+    if (reclamo.jefeGuardiaId) {
+      const numero = reclamo.numeroReclamo;
+
+      setImmediate(async () => {
+        try {
+          const jefe = await Usuario.findByPk(
+            reclamo.jefeGuardiaId,
+            { attributes: ["nombre", "email"] }
+          );
+
+          if (!String(jefe?.email || "").trim()) {
+            return;
+          }
+
+          await enviarCorreo({
+            para: jefe.email,
+            asunto: `Reclamo N° ${numero}: Secretaría indicó que sí es de Tránsito`,
+            texto:
+              `Hola ${jefe.nombre}.\n\n` +
+              `Secretaría revisó el reclamo N° ${numero}, que se había informado como "no corresponde a Tránsito", ` +
+              `y lo devolvió: sí es de Tránsito. Volvió a tu bandeja para seguir trabajándolo.` +
+              (motivo ? `\n\nMotivo: ${motivo}` : ""),
+          });
+        } catch (error) {
+          console.error(
+            "No se pudo avisar al jefe de guardia:",
+            error.message
+          );
+        }
+      });
+    }
+
     return res.json({
       ok: true,
-      mensaje: "Informe enviado a Secretaría correctamente",
+      mensaje:
+        "El reclamo volvió a Tránsito y aparece otra vez en las bandejas de trabajo.",
       reclamo,
     });
   } catch (error) {
-    console.error("Error derivando fuera de competencia:", error);
+    console.error("Error devolviendo reclamo a Tránsito:", error);
 
     return res.status(500).json({
       ok: false,
-      mensaje: "No se pudo enviar el informe a Secretaría",
+      mensaje: "No se pudo devolver el reclamo a Tránsito",
     });
   }
 };
+
 
 
 /*
@@ -2895,6 +3252,18 @@ const cerrarFueraCompetencia = async (req, res) => {
     reclamo.cerradoExternoPorId = req.usuario.id;
 
     await reclamo.save();
+
+    // Si quedó algún Acta de Vía Pública con plazo corriendo,
+    // se cancela: el reclamo ya no es de Tránsito.
+    await Emplazamiento.update(
+      { estado: "CANCELADO" },
+      {
+        where: {
+          reclamoId: reclamo.id,
+          estado: "VIGENTE",
+        },
+      }
+    );
 
     await registrarHistorial({
       reclamoId: reclamo.id,
@@ -2935,5 +3304,6 @@ module.exports = {
   resolverProblemaFisico,
   cerrarReclamoExterno,
   derivarFueraCompetencia,
+  devolverFueraCompetencia,
   cerrarFueraCompetencia,
 };

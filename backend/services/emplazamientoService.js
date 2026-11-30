@@ -1,4 +1,8 @@
 const {
+  Op,
+} = require("sequelize");
+
+const {
   Emplazamiento,
   Reclamo,
   Vehiculo,
@@ -201,6 +205,30 @@ const actualizarVencidos =
       */
 
       if (vencimiento > ahora) {
+        continue;
+      }
+
+      /*
+      | Reclamo informado como "no corresponde a
+      | Tránsito" y esperando a Secretaría: no se
+      | toca. Si Secretaría lo devuelve, el próximo
+      | control lo procesa normalmente.
+      */
+      const reclamoInformado =
+        await Reclamo.findOne({
+          where: {
+            id: emplazamiento.reclamoId,
+            estadoExterno: {
+              [Op.in]: [
+                "LISTO_PARA_CERRAR",
+                "CERRADO",
+              ],
+            },
+          },
+          attributes: ["id"],
+        });
+
+      if (reclamoInformado) {
         continue;
       }
 

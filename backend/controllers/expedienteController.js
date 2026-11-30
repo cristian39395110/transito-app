@@ -136,14 +136,46 @@ const agregarCoincidencia = (
 |
 */
 
+/*
+| Origen del expediente:
+| - CARGA_MANUAL: algún vehículo se cargó a mano
+|   (expedientes anteriores al sistema).
+| - SISTEMA: ningún vehículo cargado a mano
+|   (incluye reclamos sin vehículo).
+*/
+const SQL_ES_CARGA_MANUAL = `
+  EXISTS (
+    SELECT 1
+    FROM vehiculos vo
+    WHERE vo.reclamoId = r.id
+      AND vo.origenRegistro = 'CARGA_HISTORICA'
+  )
+`;
+
+const condicionOrigen = (origen) => {
+  if (origen === "CARGA_MANUAL") {
+    return SQL_ES_CARGA_MANUAL;
+  }
+
+  if (origen === "SISTEMA") {
+    return `NOT ${SQL_ES_CARGA_MANUAL}`;
+  }
+
+  return null;
+};
+
 const buscarIdsExpedientes =
   async ({
     buscar,
     limit,
     offset,
+    origen = null,
   }) => {
     const tieneBusqueda =
       Boolean(buscar);
+
+    const filtroOrigen =
+      condicionOrigen(origen);
 
     /*
     |--------------------------------------------------------------------------
@@ -154,7 +186,7 @@ const buscarIdsExpedientes =
     |
     */
 
-    if (!tieneBusqueda) {
+    if (!tieneBusqueda && !filtroOrigen) {
       const total =
         await Reclamo.count();
 
@@ -230,14 +262,20 @@ const buscarIdsExpedientes =
     */
 
     const patron =
-      `%${buscar}%`;
+      `%${buscar || ""}%`;
 
     const baseSql = `
       FROM reclamos r
 
       WHERE
 
-        r.numeroReclamo LIKE :patron
+        ${filtroOrigen || "1 = 1"}
+
+        AND (
+
+        :sinBusqueda = 1
+
+        OR r.numeroReclamo LIKE :patron
 
         OR r.direccion LIKE :patron
 
@@ -319,6 +357,8 @@ const buscarIdsExpedientes =
               OR ep.dniPersona LIKE :patron
             )
         )
+
+        )
     `;
 
     /*
@@ -338,6 +378,8 @@ const buscarIdsExpedientes =
         {
           replacements: {
             patron,
+            sinBusqueda:
+              tieneBusqueda ? 0 : 1,
           },
 
           type:
@@ -380,6 +422,8 @@ const buscarIdsExpedientes =
         {
           replacements: {
             patron,
+            sinBusqueda:
+              tieneBusqueda ? 0 : 1,
             limit,
             offset,
           },
@@ -1068,6 +1112,12 @@ const listarExpedientes =
           buscar,
           limit,
           offset,
+          origen:
+            ["SISTEMA", "CARGA_MANUAL"].includes(
+              String(req.query.origen || "").toUpperCase()
+            )
+              ? String(req.query.origen).toUpperCase()
+              : null,
         });
 
       const totalPaginas =
