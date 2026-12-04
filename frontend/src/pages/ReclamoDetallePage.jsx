@@ -4888,13 +4888,24 @@ const vehiculo =
               <button
                 type="button"
                 className="expediente-volver"
-                onClick={() =>
+                onClick={() => {
+                  // Vuelve a la pantalla de la que vino
+                  // (Predio, Expedientes, Reclamos...).
+                  // Si se abrió el link directo, va a Reclamos.
+                  if (
+                    window.history.state &&
+                    window.history.state.idx > 0
+                  ) {
+                    navigate(-1);
+                    return;
+                  }
+
                   navigate(
                     "/reclamos"
-                  )
-                }
+                  );
+                }}
               >
-                ← Volver a reclamos
+                ← Volver
               </button>
 
               <div className="expediente-header-principal">

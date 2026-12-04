@@ -27,9 +27,13 @@ const FichaPredioVehiculo = ({
 
   const navigate = useNavigate();
 
+  // Pueden abrir el expediente completo desde el predio
+  // (solo para verlo).
   const puedeVerExpediente = [
+    "superadmin",
     "administrador",
     "director",
+    "jefe_guardia",
     "secretaria_reclamos",
     "secretaria_predio",
   ].includes(rol);
@@ -398,11 +402,29 @@ if (!precinto) {
           />
 
           <Dato
-            titulo="Reclamo"
+            titulo="Reclamo / expediente"
             valor={
-              reclamo?.numeroReclamo
-                ? `#${reclamo.numeroReclamo}`
-                : "—"
+              reclamo?.numeroReclamo ? (
+                puedeVerExpediente &&
+                reclamo?.id ? (
+                  <button
+                    type="button"
+                    className="ficha-link-expediente"
+                    onClick={() =>
+                      navigate(
+                        `/reclamos/${reclamo.id}`
+                      )
+                    }
+                    title="Abrir el expediente completo"
+                  >
+                    #{reclamo.numeroReclamo} ↗
+                  </button>
+                ) : (
+                  `#${reclamo.numeroReclamo}`
+                )
+              ) : (
+                "—"
+              )
             }
           />
 
