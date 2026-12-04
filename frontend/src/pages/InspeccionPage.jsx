@@ -159,6 +159,16 @@ const InspeccionPage = () => {
   setGpsFallo,
 ] = useState(false);
 
+/*
+| Por qué no se pudo tomar la ubicación, para
+| explicarle al inspector qué hacer:
+| BLOQUEADA, APAGADA, TIMEOUT, INSEGURO.
+*/
+const [
+  ayudaGps,
+  setAyudaGps,
+] = useState("");
+
 
     /*
   |--------------------------------------------------------------------------
@@ -567,98 +577,122 @@ const cambiarCantidadVehiculos = (
   |--------------------------------------------------------------------------
   */
 
-const tomarUbicacion = () => {
+const pedirPosicion = (opciones) =>
+  new Promise((resolver, rechazar) =>
+    navigator.geolocation.getCurrentPosition(
+      resolver,
+      rechazar,
+      opciones
+    )
+  );
+
+const tomarUbicacion = async () => {
   setError("");
   setMensaje("");
   setGpsFallo(false);
+  setAyudaGps("");
 
-    if (!navigator.geolocation) {
-      setError(
-        "Este dispositivo no permite obtener la ubicación."
-      );
+  // Los celulares solo dan la ubicación en páginas https.
+  if (!window.isSecureContext) {
+    setAyudaGps("INSEGURO");
+    setGpsFallo(true);
+    return;
+  }
 
-      return;
+  if (!navigator.geolocation) {
+    setAyudaGps("APAGADA");
+    setGpsFallo(true);
+    return;
+  }
+
+  /*
+  | Si el permiso ya quedó bloqueado, el celular
+  | NO vuelve a preguntar: hay que explicarle
+  | cómo habilitarlo.
+  */
+  try {
+    if (navigator.permissions?.query) {
+      const estado =
+        await navigator.permissions.query({
+          name: "geolocation",
+        });
+
+      if (estado.state === "denied") {
+        setAyudaGps("BLOQUEADA");
+        setGpsFallo(true);
+        return;
+      }
     }
+  } catch {
+    // Algunos celulares no permiten consultarlo: seguimos.
+  }
 
-    setTomandoGPS(true);
+  setTomandoGPS(true);
 
-    navigator.geolocation.getCurrentPosition(
-      (posicion) => {
-        setLatitud(
-          posicion.coords.latitude
-        );
+  try {
+    let posicion;
 
-        setLongitud(
-          posicion.coords.longitude
-        );
-
-        setPrecision(
-          Math.round(
-            posicion.coords.accuracy
-          )
-        );
-
-    setTomandoGPS(false);
-setGpsFallo(false);
-
-setMensaje(
-  "Ubicación GPS tomada correctamente."
-);
-      },
-(err) => {
-  console.error(
-    "Error GPS:",
-    err
-  );
-
-  setTomandoGPS(false);
-  setGpsFallo(true);
-
-        if (
-          err.code ===
-          err.PERMISSION_DENIED
-        ) {
-          setError(
-            "Tenés que permitir el acceso a la ubicación."
-          );
-
-          return;
-        }
-
-        if (
-          err.code ===
-          err.POSITION_UNAVAILABLE
-        ) {
-          setError(
-            "No se pudo detectar tu ubicación."
-          );
-
-          return;
-        }
-
-        if (
-          err.code ===
-          err.TIMEOUT
-        ) {
-          setError(
-            "El GPS tardó demasiado. Intentá nuevamente."
-          );
-
-          return;
-        }
-
-        setError(
-          "No se pudo obtener la ubicación."
-        );
-      },
-
-      {
+    try {
+      // Primero con GPS de alta precisión.
+      posicion = await pedirPosicion({
         enableHighAccuracy: true,
         timeout: 15000,
         maximumAge: 0,
+      });
+    } catch (primerError) {
+      if (primerError?.code === 1) {
+        throw primerError;
       }
+
+      // Si tarda o no encuentra, segundo intento
+      // más rápido (antenas / wifi).
+      posicion = await pedirPosicion({
+        enableHighAccuracy: false,
+        timeout: 12000,
+        maximumAge: 60000,
+      });
+    }
+
+    setLatitud(
+      posicion.coords.latitude
     );
-  };
+
+    setLongitud(
+      posicion.coords.longitude
+    );
+
+    setPrecision(
+      Math.round(
+        posicion.coords.accuracy
+      )
+    );
+
+    setGpsFallo(false);
+    setAyudaGps("");
+
+    setMensaje(
+      "Ubicación GPS tomada correctamente."
+    );
+  } catch (err) {
+    console.error(
+      "Error GPS:",
+      err
+    );
+
+    setGpsFallo(true);
+
+    // 1 = permiso denegado, 2 = ubicación apagada / sin señal, 3 = tardó
+    setAyudaGps(
+      err?.code === 1
+        ? "BLOQUEADA"
+        : err?.code === 2
+          ? "APAGADA"
+          : "TIMEOUT"
+    );
+  } finally {
+    setTomandoGPS(false);
+  }
+};
 
 
   const usarUbicacionReclamo = () => {
@@ -2495,6 +2529,89 @@ plazoUnidad:
                   ? "📍 Actualizar ubicación"
                   : "📍 Tomar ubicación"}
             </button>
+
+            {!latitud && !ayudaGps && (
+              <small className="inspeccion-gps-consejo">
+                Si el celular pregunta si querés compartir
+                tu ubicación, tocá <strong>«Permitir»</strong>.
+              </small>
+            )}
+
+            {ayudaGps && (
+              <div className="inspeccion-gps-ayuda">
+                {ayudaGps === "BLOQUEADA" && (
+                  <>
+                    <strong>
+                      🔒 La ubicación está bloqueada para esta página
+                    </strong>
+                    <span>
+                      El celular no vuelve a preguntar solo.
+                      Para habilitarla:
+                    </span>
+                    <ol>
+                      <li>
+                        Arriba, tocá el <strong>candado 🔒</strong> (o
+                        la ⓘ) que está al lado de la dirección
+                        de la página.
+                      </li>
+                      <li>
+                        Entrá a <strong>Permisos</strong> →{" "}
+                        <strong>Ubicación</strong> →{" "}
+                        <strong>Permitir</strong>.
+                      </li>
+                      <li>
+                        Volvé acá y tocá{" "}
+                        <strong>«Tomar ubicación»</strong> de nuevo.
+                      </li>
+                    </ol>
+                    <small>
+                      En iPhone: Ajustes → Privacidad → Localización →
+                      Safari → «Mientras se usa la app».
+                    </small>
+                  </>
+                )}
+
+                {ayudaGps === "APAGADA" && (
+                  <>
+                    <strong>
+                      📡 La ubicación del celular está apagada
+                    </strong>
+                    <span>
+                      Deslizá desde arriba de la pantalla y tocá{" "}
+                      <strong>«Ubicación»</strong> para activarla.
+                      Después tocá <strong>«Tomar ubicación»</strong>{" "}
+                      de nuevo.
+                    </span>
+                  </>
+                )}
+
+                {ayudaGps === "TIMEOUT" && (
+                  <>
+                    <strong>
+                      ⏱ El GPS no respondió a tiempo
+                    </strong>
+                    <span>
+                      Revisá que la ubicación del celular esté
+                      activada, salí a un lugar abierto y tocá{" "}
+                      <strong>«Tomar ubicación»</strong> de nuevo.
+                    </span>
+                  </>
+                )}
+
+                {ayudaGps === "INSEGURO" && (
+                  <>
+                    <strong>
+                      ⚠️ El celular no da la ubicación en esta dirección
+                    </strong>
+                    <span>
+                      La ubicación solo funciona si el sistema se
+                      abre con <strong>https://</strong>. Avisale al
+                      administrador.
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
 
     {gpsFallo &&
   reclamo?.latitudDenunciada &&

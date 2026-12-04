@@ -1559,7 +1559,11 @@ textarea.inspeccion-control {
 }
 
 /* =========================================================
-   CELULAR: BARRA DE GUARDAR SIEMPRE A MANO
+   CELULAR: BARRA DE GUARDAR
+   ---------------------------------------------------------
+   Va al final de la visita, debajo de todo (ya no queda
+   pegada a la pantalla tapando botones como "Continuar
+   con 1 vehículo").
    ========================================================= */
 
 @media (max-width: 768px) {
@@ -1568,18 +1572,14 @@ textarea.inspeccion-control {
   }
 
   .inspeccion-final {
-    position: sticky;
-    bottom: calc(66px + env(safe-area-inset-bottom));
-    z-index: 20;
-
     gap: 10px;
 
-    margin: 0 -4px;
-    padding: 12px 14px;
+    margin: 24px 0 0;
+    padding: 14px;
 
     border-radius: 14px;
 
-    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
   }
 
   .inspeccion-final strong {
@@ -1604,4 +1604,54 @@ textarea.inspeccion-control {
   .inspeccion-chips {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* =========================================================
+   GPS: CONSEJO Y AYUDA CUANDO NO SE PUEDE TOMAR
+   ========================================================= */
+
+.inspeccion-gps-consejo {
+  display: block;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.inspeccion-gps-ayuda {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-top: 12px;
+  padding: 14px;
+
+  border: 1px solid #fcd34d;
+  border-radius: 12px;
+
+  background: #fffbeb;
+  color: #78350f;
+
+  font-size: 14px;
+  line-height: 1.45;
+
+  box-shadow: inset 4px 0 0 #f59e0b;
+}
+
+.inspeccion-gps-ayuda > strong {
+  font-size: 15px;
+}
+
+.inspeccion-gps-ayuda ol {
+  margin: 2px 0 0;
+  padding-left: 20px;
+}
+
+.inspeccion-gps-ayuda li + li {
+  margin-top: 4px;
+}
+
+.inspeccion-gps-ayuda small {
+  color: #92400e;
+  font-size: 12px;
 }
