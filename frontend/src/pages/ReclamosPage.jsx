@@ -203,6 +203,8 @@ const ReclamosPage =
       rol ===
         "administrador" ||
       rol ===
+        "superadmin" ||
+      rol ===
         "secretaria_reclamos";
 
 
@@ -945,7 +947,13 @@ if (
 
              <ReclamoForm
   permitirAsignarJefe={
-    rol === "secretaria_reclamos"
+    rol === "secretaria_reclamos" ||
+    rol === "superadmin"
+  }
+  // Solo el superadmin, para pruebas: crea el
+  // reclamo y lo deja asignado a jefe e inspector.
+  permitirAsignarInspector={
+    rol === "superadmin"
   }
   onCreado={
     manejarCreado

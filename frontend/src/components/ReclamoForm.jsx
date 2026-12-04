@@ -15,6 +15,7 @@ const ReclamoForm = ({
   onActualizado,
   onCancelar,
   permitirAsignarJefe = false,
+  permitirAsignarInspector = false,
 }) => {
   const [
     form,
@@ -106,6 +107,20 @@ const [
   cargandoJefes,
   setCargandoJefes,
 ] = useState(false);
+
+/*
+| Solo superadmin (pruebas): inspector
+| asignado directamente al crear.
+*/
+const [
+  inspectores,
+  setInspectores,
+] = useState([]);
+
+const [
+  inspectorId,
+  setInspectorId,
+] = useState("");
 
   /*
   |--------------------------------------------------------------------------
@@ -247,7 +262,7 @@ const [
         respuesta.data ||
         [];
 
-      const jefes =
+      const delRol = (rolBuscado) =>
         Array.isArray(lista)
           ? lista.filter((item) => {
               const nombreRol =
@@ -260,13 +275,21 @@ const [
                 );
 
               return (
-                nombreRol === "jefe_guardia" &&
+                nombreRol === rolBuscado &&
                 item.activo !== false
               );
             })
           : [];
 
-      setJefesGuardia(jefes);
+      setJefesGuardia(
+        delRol("jefe_guardia")
+      );
+
+      setInspectores(
+        permitirAsignarInspector
+          ? delRol("inspector")
+          : []
+      );
     } catch (err) {
       console.error(
         "Error cargando jefes de guardia:",
@@ -282,6 +305,7 @@ const [
   cargarJefes();
 }, [
   permitirAsignarJefe,
+  permitirAsignarInspector,
   editando,
 ]);
 
@@ -414,6 +438,34 @@ const [
           Number(jefeGuardiaId),
       }
     );
+
+    /*
+    | Superadmin (pruebas): después del jefe,
+    | se asigna el inspector igual que lo haría
+    | el jefe desde "Mi guardia".
+    */
+    if (
+      permitirAsignarInspector &&
+      inspectorId
+    ) {
+      try {
+        await api.patch(
+          `/asignaciones/reclamos/${reclamoCreado.id}/inspector`,
+          {
+            inspectorId:
+              Number(inspectorId),
+          }
+        );
+      } catch (errInspector) {
+        window.alert(
+          "El reclamo se creó y quedó asignado al jefe, " +
+            "pero no se pudo asignar el inspector: " +
+            (errInspector.response?.data?.mensaje ||
+              "error desconocido") +
+            ". Lo podés asignar desde la ficha del reclamo."
+        );
+      }
+    }
   }
 
   if (onCreado) {
@@ -706,6 +758,48 @@ const [
         directamente al crearlo.
       </small>
     </label>
+
+    {permitirAsignarInspector && (
+      <label>
+        Asignar directamente a un inspector (pruebas)
+
+        <select
+          value={inspectorId}
+          onChange={(event) =>
+            setInspectorId(
+              event.target.value
+            )
+          }
+          disabled={
+            guardando ||
+            cargandoJefes ||
+            !jefeGuardiaId
+          }
+        >
+          <option value="">
+            {!jefeGuardiaId
+              ? "Primero elegí un jefe"
+              : "Dejar para que lo asigne el jefe"}
+          </option>
+
+          {inspectores.map((inspector) => (
+            <option
+              key={inspector.id}
+              value={inspector.id}
+            >
+              {inspector.nombre ||
+                inspector.usuario}
+            </option>
+          ))}
+        </select>
+
+        <small>
+          Solo superadmin. Al crearlo queda
+          asignado al jefe y al inspector, listo
+          para la primera visita.
+        </small>
+      </label>
+    )}
   </div>
 )}
 
