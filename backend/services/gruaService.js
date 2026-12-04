@@ -565,6 +565,17 @@ const buscarSegundasVisitasParaGrua =
               },
             ],
           },
+
+          // Quién la mandó a hacer (jefe de guardia, etc.)
+          {
+            model: Usuario,
+            as: "asignadoPor",
+            attributes: [
+              "id",
+              "nombre",
+            ],
+            required: false,
+          },
         ],
 
         order: [
@@ -691,8 +702,25 @@ const buscarSegundasVisitasParaGrua =
                 id: tarea.asignadoA.id,
                 nombre:
                   tarea.asignadoA.nombre,
+                rol:
+                  tarea.asignadoA.rol
+                    ?.nombre || null,
               }
             : null,
+
+        asignadoPor:
+          tarea?.asignadoPor
+            ? {
+                id: tarea.asignadoPor.id,
+                nombre:
+                  tarea.asignadoPor.nombre,
+              }
+            : null,
+
+        fechaAsignacion:
+          tarea?.fechaAsignacion ||
+          tarea?.createdAt ||
+          null,
 
         tareaId:
           tarea?.id || null,

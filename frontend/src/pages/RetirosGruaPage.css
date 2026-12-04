@@ -476,3 +476,16 @@
     font-size: 14px;
   }
 }
+
+/* Vista del director / jefes: a quién se le mandó */
+
+.visita-grua-estado.libre {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.visita-grua-mandada {
+  margin: 10px 0 0;
+  color: #475569;
+  font-size: 13px;
+}

@@ -53,8 +53,11 @@ router.get(
 router.get(
   "/segundas-visitas",
 
+  // Director y jefes: solo para ver (no toman visitas).
   permitirRoles(
     "administrador",
+    "director",
+    "jefe_guardia",
     "grua"
   ),
 

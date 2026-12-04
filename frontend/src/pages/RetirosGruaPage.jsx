@@ -193,8 +193,9 @@ const RetirosGruaPage = () => {
     ].includes(rol);
 
   /*
-  | Solo la grúa (y el administrador) ven
-  | las segundas visitas para tomar.
+  | La grúa las ve para tomarlas. Director, jefes,
+  | administrador y superadmin las ven para saber
+  | qué hay pendiente y a quién se le mandó.
   */
 
   const veVisitas =
@@ -202,6 +203,8 @@ const RetirosGruaPage = () => {
       "grua",
       "administrador",
       "superadmin",
+      "director",
+      "jefe_guardia",
     ].includes(rol);
 
   const esGrua =
@@ -384,12 +387,16 @@ const RetirosGruaPage = () => {
       }
     };
 
+  // La grúa cuenta las que puede hacer;
+  // el resto ve el total.
   const visitasDisponibles =
-    visitas.filter(
-      (item) =>
-        item.puedeTomar ||
-        item.esMia
-    ).length;
+    rol === "grua"
+      ? visitas.filter(
+          (item) =>
+            item.puedeTomar ||
+            item.esMia
+        ).length
+      : visitas.length;
 
   const lista =
     pestana === "visitas"
@@ -412,8 +419,12 @@ const RetirosGruaPage = () => {
 
           <p>
             {pestana === "visitas"
-              ? "Segundas visitas vencidas: tomá una, cargá el acta y llevate el auto."
-              : "Vehículos con Acta de Infracción listos para llevar al predio."}
+              ? esGrua
+                ? "Segundas visitas vencidas: tomá una, cargá el acta y llevate el auto."
+                : "Segundas visitas vencidas: a quién se le mandó cada una y si ya fue."
+              : esGrua
+                ? "Vehículos con Acta de Infracción listos para llevar al predio."
+                : "Vehículos con Acta de Infracción esperando la grúa, y quién los mandó."}
           </p>
         </div>
 
@@ -473,7 +484,7 @@ const RetirosGruaPage = () => {
         </nav>
       )}
 
-      {pestana === "retiros" ? (
+      {!esGrua ? null : pestana === "retiros" ? (
         <ol className="retiros-grua-pasos">
           <li>
             <strong>1.</strong> Andá a la
@@ -628,7 +639,7 @@ const RetirosGruaPage = () => {
                         ?.nombre && (
                         <span>
                           <strong>
-                            Inspector:
+                            Lo mandó:
                           </strong>{" "}
                           {
                             retiro
@@ -756,13 +767,39 @@ const RetirosGruaPage = () => {
                         </span>
                       )}
 
-                      {visita.esMia && (
+                      {!esGrua && (
+                        <span
+                          className={`visita-grua-estado ${
+                            !visita.asignadoA
+                              ? "libre"
+                              : visita.enCurso
+                                ? "bloqueada"
+                                : "asignada"
+                          }`}
+                        >
+                          {!visita.asignadoA
+                            ? "⚪ Sin asignar · cualquier grúa la puede tomar"
+                            : `${
+                                visita.asignadoA.rol === "grua"
+                                  ? "🏗️ Grúa"
+                                  : "👤 Inspector"
+                              } ${visita.asignadoA.nombre} · ${
+                                visita.enCurso
+                                  ? "ya está en el lugar"
+                                  : "todavía no fue"
+                              }`}
+                        </span>
+                      )}
+
+                      {esGrua &&
+                        visita.esMia && (
                         <span className="visita-grua-estado mia">
                           ✋ La tomaste vos
                         </span>
                       )}
 
-                      {!visita.esMia &&
+                      {esGrua &&
+                        !visita.esMia &&
                         visita.enCurso && (
                           <span className="visita-grua-estado bloqueada">
                             🔒{" "}
@@ -773,7 +810,8 @@ const RetirosGruaPage = () => {
                           </span>
                         )}
 
-                      {!visita.esMia &&
+                      {esGrua &&
+                        !visita.esMia &&
                         !visita.enCurso &&
                         visita.asignadoA && (
                           <span className="visita-grua-estado asignada">
@@ -826,6 +864,24 @@ const RetirosGruaPage = () => {
                         {reclamo.referencia}
                       </p>
                     )}
+
+                    {!esGrua &&
+                      visita.asignadoPor && (
+                        <p className="visita-grua-mandada">
+                          📨 Lo mandó{" "}
+                          <strong>
+                            {
+                              visita.asignadoPor
+                                .nombre
+                            }
+                          </strong>
+                          {visita.fechaAsignacion
+                            ? ` · ${formatearFecha(
+                                visita.fechaAsignacion
+                              )}`
+                            : ""}
+                        </p>
+                      )}
                   </div>
 
                   <div className="retiro-grua-acciones">
