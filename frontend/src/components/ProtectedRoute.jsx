@@ -105,8 +105,12 @@ const ProtectedRoute = ({
       roles.includes(rol) ||
       (
         rol === "superadmin" &&
-        roles.includes(
-          "administrador"
+        [
+          "administrador",
+          "director",
+          "jefe_guardia",
+        ].some((rolHeredado) =>
+          roles.includes(rolHeredado)
         )
       );
 

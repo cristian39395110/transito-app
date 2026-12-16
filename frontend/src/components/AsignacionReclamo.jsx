@@ -69,7 +69,7 @@ const AsignacionReclamo = ({
   ========================================================= */
 
   const esAdmin =
-    rol === "administrador";
+    ["administrador", "superadmin"].includes(rol);
 
   const esDirector =
     rol === "director";

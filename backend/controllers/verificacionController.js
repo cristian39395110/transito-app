@@ -514,8 +514,7 @@ const registrarSegundaVisita = async (
       });
 
     if (
-      req.usuario.rol !==
-        "administrador" &&
+      !["administrador", "superadmin"].includes(req.usuario.rol) &&
       !tarea
     ) {
       await transaction.rollback();
@@ -2742,8 +2741,7 @@ const obtenerSegundaVisita = async (
         );
 
       const puedeEditar =
-        req.usuario.rol ===
-          "administrador" ||
+        ["administrador", "superadmin"].includes(req.usuario.rol) ||
         (
           [
             "inspector",
@@ -3152,7 +3150,7 @@ const editarSegundaVisita = async (req, res) => {
       Number(req.usuario.id);
 
     if (
-      req.usuario.rol !== "administrador" &&
+      !["administrador", "superadmin"].includes(req.usuario.rol) &&
       !esAutor
     ) {
       await transaction.rollback();
@@ -3172,7 +3170,7 @@ const editarSegundaVisita = async (req, res) => {
     |
     */
 
-    if (req.usuario.rol !== "administrador") {
+    if (!["administrador", "superadmin"].includes(req.usuario.rol)) {
       const fechaRegistro = new Date(verificacion.createdAt);
       const fechaLimite = new Date(
         fechaRegistro.getTime() + 60 * 60 * 1000

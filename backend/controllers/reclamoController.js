@@ -268,8 +268,7 @@ const requiereAccionUsuario =
 
 
     if (
-      rol ===
-      "administrador"
+      ["administrador", "superadmin"].includes(rol)
     ) {
       return ETAPAS_CON_ACCION.includes(
         etapa
@@ -843,6 +842,7 @@ const actualizarReclamo =
       if (
         ![
           "administrador",
+          "superadmin",
           "secretaria_reclamos",
         ].includes(req.usuario.rol)
       ) {
@@ -2344,6 +2344,7 @@ const resolverProblemaFisico =
         ![
           "director",
           "administrador",
+          "superadmin",
         ].includes(
           req.usuario.rol
         )

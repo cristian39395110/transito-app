@@ -228,8 +228,7 @@ const ReclamosPage = () => {
   ] = useState(false);
 
   const puedeCrear =
-    rol ===
-      "administrador" ||
+    ["administrador", "superadmin"].includes(rol) ||
     rol ===
       "secretaria_reclamos";
 

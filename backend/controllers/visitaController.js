@@ -2272,8 +2272,7 @@ const obtenerPrimeraVisita =
         );
 
       const puedeEditar =
-        req.usuario.rol ===
-          "administrador" ||
+        ["administrador", "superadmin"].includes(req.usuario.rol) ||
         (
           req.usuario.rol ===
             "inspector" &&
@@ -2541,8 +2540,7 @@ const editarPrimeraVisita =
       */
 
       const esAdministrador =
-        req.usuario.rol ===
-        "administrador";
+        ["administrador", "superadmin"].includes(req.usuario.rol);
 
       const esInspectorAutor =
         req.usuario.rol ===

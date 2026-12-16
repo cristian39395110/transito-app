@@ -200,8 +200,7 @@ const ReclamosPage =
 
 
     const puedeCrear =
-      rol ===
-        "administrador" ||
+      ["administrador", "superadmin"].includes(rol) ||
       rol ===
         "superadmin" ||
       rol ===

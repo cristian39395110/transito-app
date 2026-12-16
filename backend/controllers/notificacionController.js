@@ -227,7 +227,7 @@ const obtenerResumen =
       let cantidadReclamos = 0;
 
       if (
-        rol === "administrador"
+        ["administrador", "superadmin"].includes(rol)
       ) {
         cantidadReclamos =
           reclamos.filter(
@@ -317,10 +317,10 @@ const obtenerResumen =
 
       if (
         rol === "jefe_guardia" ||
-        rol === "administrador"
+        ["administrador", "superadmin"].includes(rol)
       ) {
         if (
-          rol === "administrador"
+          ["administrador", "superadmin"].includes(rol)
         ) {
           miGuardia =
             reclamos.filter(
@@ -416,7 +416,7 @@ const obtenerResumen =
       */
 
       if (
-        rol === "administrador"
+        ["administrador", "superadmin"].includes(rol)
       ) {
         misTrabajos =
           await Asignacion.count({

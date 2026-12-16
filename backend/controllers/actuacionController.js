@@ -24,8 +24,7 @@ const puedeTrabajarReclamo = (
   usuario
 ) => {
   if (
-    usuario.rol ===
-    "administrador"
+    ["administrador", "superadmin"].includes(usuario.rol)
   ) {
     return true;
   }

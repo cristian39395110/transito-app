@@ -31,6 +31,7 @@ const esSuperadmin =
   // lo abre para verlo, no para corregirlo.
   const puedeCorregir = [
   "administrador",
+  "superadmin",
   "secretaria_reclamos",
 ].includes(rol);
 

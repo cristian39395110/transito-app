@@ -948,7 +948,7 @@ remociones:
           const puedeResolverProblema =
       (
         rol === "director" ||
-        rol === "administrador"
+        ["administrador", "superadmin"].includes(rol)
       ) &&
     reclamo?.etapaActual ===
       "ESPERANDO_RESOLUCION" &&
@@ -996,7 +996,7 @@ remociones:
 
         const puedeEditarReclamo =
     (
-      rol === "administrador" ||
+      ["administrador", "superadmin"].includes(rol) ||
       rol === "secretaria_reclamos"
     ) &&
     reclamo?.etapaActual ===

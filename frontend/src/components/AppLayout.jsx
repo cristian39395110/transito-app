@@ -167,14 +167,19 @@ const puede = (
   | SUPERADMIN
   |--------------------------------------------------------------------------
   |
-  | El superadmin ve todo lo que puede ver un administrador.
+  | El superadmin ve todo lo que puede ver un
+  | administrador, un director y un jefe de guardia.
   |
   */
 
   if (
     rol === "superadmin" &&
-    rolesPermitidos.includes(
-      "administrador"
+    [
+      "administrador",
+      "director",
+      "jefe_guardia",
+    ].some((rolHeredado) =>
+      rolesPermitidos.includes(rolHeredado)
     )
   ) {
     return true;

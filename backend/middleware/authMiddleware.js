@@ -76,6 +76,11 @@ const permitirRoles = (...roles) => {
     |--------------------------------------------------------------------------
     */
 
+    /*
+    | El superadmin tiene los permisos del
+    | administrador, del director y del
+    | jefe de guardia.
+    */
     const tienePermiso =
       roles.includes(
         req.usuario.rol
@@ -83,8 +88,12 @@ const permitirRoles = (...roles) => {
       (
         req.usuario.rol ===
           "superadmin" &&
-        roles.includes(
-          "administrador"
+        [
+          "administrador",
+          "director",
+          "jefe_guardia",
+        ].some((rolHeredado) =>
+          roles.includes(rolHeredado)
         )
       );
 

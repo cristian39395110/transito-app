@@ -110,7 +110,7 @@ const traslado =
   item?.traslado || null;
 
   const puedeGestionarPredio =
-    rol === "administrador" ||
+    ["administrador", "superadmin"].includes(rol) ||
     rol === "secretaria_predio";
 
     const coincidenciasBusqueda =
