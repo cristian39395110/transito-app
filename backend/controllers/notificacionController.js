@@ -262,7 +262,12 @@ const obtenerResumen =
           reclamos.filter(
             (reclamo) =>
               reclamo.etapaActual ===
-              "PENDIENTE_ENVIO_JUZGADO"
+                "PENDIENTE_ENVIO_JUZGADO" ||
+              (
+                reclamo.etapaActual ===
+                  "PENDIENTE_ASIGNACION_GUARDIA" &&
+                !reclamo.jefeGuardiaId
+              )
           ).length;
       }
 

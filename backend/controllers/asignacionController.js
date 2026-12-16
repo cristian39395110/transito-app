@@ -176,6 +176,31 @@ const asignarJefeGuardia =
       }
 
 
+      /*
+       * Secretaría puede elegir el jefe si se
+       * olvidó al cargar el reclamo, pero no
+       * reemplazar uno que ya está asignado
+       * (eso lo hace Dirección con "Cambiar jefe").
+       */
+
+      if (
+        req.usuario.rol ===
+          "secretaria_reclamos" &&
+        reclamo.jefeGuardiaId
+      ) {
+        await transaction.rollback();
+
+        return res
+          .status(409)
+          .json({
+            ok: false,
+
+            mensaje:
+              "Este reclamo ya tiene un jefe de guardia asignado.",
+          });
+      }
+
+
       /* =====================================================
          VALIDAR JEFE
       ===================================================== */

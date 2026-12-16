@@ -345,9 +345,19 @@ const requiereAccionUsuario =
       rol ===
       "secretaria_reclamos"
     ) {
+      /*
+       * También los reclamos que quedaron sin
+       * jefe de guardia (si se olvidó de elegirlo
+       * al cargarlo, lo puede asignar después).
+       */
       return (
         etapa ===
-        "PENDIENTE_ENVIO_JUZGADO"
+          "PENDIENTE_ENVIO_JUZGADO" ||
+        (
+          etapa ===
+            "PENDIENTE_ASIGNACION_GUARDIA" &&
+          !reclamo.jefeGuardiaId
+        )
       );
     }
 
